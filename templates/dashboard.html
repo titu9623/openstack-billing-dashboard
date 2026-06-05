@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenStack Billing Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root{
+  --bg:#f0f7ff;
+  --surface:#ffffff;
+  --surface2:#e8f4fd;
+  --surface3:#d4ecfb;
+  --border:#c2dff5;
+  --border2:#b0d4ee;
+  --text:#0d2d4a;
+  --muted:#5a8aaa;
+  --accent:#1a7ec8;
+  --accent2:#18b87a;
+  --accent3:#e05050;
+  --amber:#e08c1a;
+  --font-head:'Syne',sans-serif;
+  --font-mono:'DM Mono',monospace;
+  --radius:10px;
+  --radius-lg:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--font-mono);font-size:13px;min-height:100vh}
+a{color:var(--accent);text-decoration:none}
+
+/* ── Layout ── */
+.shell{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+
+/* ── Sidebar ── */
+.sidebar{background:linear-gradient(180deg,#1a7ec8 0%,#0f5a96 100%);border-right:none;padding:0;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto;box-shadow:3px 0 16px rgba(26,126,200,.15)}
+.sidebar-logo{padding:24px 20px 20px;display:flex;align-items:center;gap:10px;border-bottom:1px solid rgba(255,255,255,.15)}
+.logo-icon{width:32px;height:32px;background:rgba(255,255,255,.2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px}
+.logo-text{font-family:var(--font-head);font-size:14px;font-weight:700;color:#fff}
+.logo-badge{font-size:9px;background:rgba(255,255,255,.15);color:#c8e8ff;padding:2px 6px;border-radius:4px;margin-left:auto;border:1px solid rgba(255,255,255,.25)}
+.nav-section{padding:16px 12px 8px;font-size:9px;color:rgba(255,255,255,.5);text-transform:uppercase;letter-spacing:.1em}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 16px;cursor:pointer;border-radius:8px;margin:2px 8px;color:rgba(255,255,255,.7);transition:all .15s;font-size:12px}
+.nav-item:hover{background:rgba(255,255,255,.15);color:#fff}
+.nav-item.active{background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.3);box-shadow:0 2px 8px rgba(0,0,0,.1)}
+.nav-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0}
+.sidebar-footer{margin-top:auto;padding:16px;border-top:1px solid rgba(255,255,255,.15)}
+.os-status{display:flex;align-items:center;gap:8px;font-size:11px;color:rgba(255,255,255,.7)}
+.status-dot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.3);flex-shrink:0}
+.status-dot.connected{background:#4ade80;box-shadow:0 0 6px #4ade80}
+.status-dot.demo{background:#fbbf24}
+
+/* ── Main content ── */
+.main{overflow-y:auto;padding:28px 32px;background:var(--bg)}
+
+/* ── Top bar ── */
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;flex-wrap:wrap;gap:12px}
+.page-heading{font-family:var(--font-head);font-size:22px;font-weight:700;color:var(--text)}
+.page-heading span{color:var(--accent)}
+.topbar-right{display:flex;align-items:center;gap:10px}
+.btn{padding:8px 16px;border-radius:8px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font-family:var(--font-mono);font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;transition:all .15s;box-shadow:0 1px 4px rgba(26,126,200,.08)}
+.btn:hover{background:var(--surface2);border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:0 2px 8px rgba(26,126,200,.3)}
+.btn.primary:hover{background:#1570b8}
+.btn.danger-soft{border-color:#f0c0c0;color:var(--accent3)}
+.btn.danger-soft:hover{background:#fff5f5}
+.last-updated{font-size:11px;color:var(--muted)}
+
+/* ── Metric grid ── */
+.metric-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:24px}
+.metric-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px 18px;position:relative;overflow:hidden;transition:all .2s;box-shadow:0 2px 8px rgba(26,126,200,.07)}
+.metric-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(26,126,200,.12);transform:translateY(-1px)}
+.metric-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.metric-card.blue::before{background:var(--accent)}
+.metric-card.green::before{background:var(--accent2)}
+.metric-card.amber::before{background:var(--amber)}
+.metric-card.red::before{background:var(--accent3)}
+.metric-card.purple::before{background:#7c5fdb}
+.metric-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px}
+.metric-val{font-family:var(--font-head);font-size:24px;font-weight:700;color:var(--text);margin-bottom:4px}
+.metric-sub{font-size:10px;color:var(--muted)}
+.metric-sub.up{color:var(--accent2)}
+.metric-sub.warn{color:var(--amber)}
+.metric-sub.crit{color:var(--accent3)}
+
+/* ── Project tabs ── */
+.proj-tabs{display:flex;gap:6px;margin-bottom:20px;border-bottom:2px solid var(--border);padding-bottom:16px;flex-wrap:wrap}
+.proj-tab{padding:7px 16px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--muted);cursor:pointer;font-size:12px;font-family:var(--font-mono);transition:all .15s}
+.proj-tab:hover{border-color:var(--accent);color:var(--accent)}
+.proj-tab.active{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:0 2px 8px rgba(26,126,200,.25)}
+
+/* ── Two-col grid ── */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:20px}
+
+/* ── Cards ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px 20px;box-shadow:0 2px 8px rgba(26,126,200,.06)}
+.card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.card-title{font-family:var(--font-head);font-size:13px;font-weight:600;color:var(--text)}
+.badge{font-size:10px;padding:3px 8px;border-radius:20px;font-weight:500;font-family:var(--font-mono)}
+.badge-blue{background:#dbeeff;color:#1a7ec8;border:1px solid #b0d4f5}
+.badge-green{background:#d4f5e9;color:#12956a;border:1px solid #a8e6cc}
+.badge-amber{background:#fff0d4;color:#b86c10;border:1px solid #f5d090}
+.badge-red{background:#ffe4e4;color:#c03030;border:1px solid #f5b0b0}
+.badge-gray{background:#edf2f7;color:#5a8aaa;border:1px solid var(--border)}
+.badge-purple{background:#ede8ff;color:#6244c0;border:1px solid #c8b8f5}
+
+/* ── Tables ── */
+.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th{color:var(--muted);text-align:left;padding:8px 10px;border-bottom:2px solid var(--border);font-size:10px;text-transform:uppercase;letter-spacing:.05em;font-weight:600;background:var(--surface2)}
+.tbl td{padding:10px 10px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:none}
+.tbl tr:hover td{background:#f0f8ff}
+.tbl-name{font-weight:600}
+.proj-chip{font-size:9px;background:#dbeeff;color:#1a7ec8;padding:2px 6px;border-radius:4px;margin-left:5px;border:1px solid #b0d4f5}
+
+/* ── Status indicators ── */
+.dot-status{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:middle}
+.dot-active{background:#18b87a;box-shadow:0 0 5px rgba(24,184,122,.5)}
+.dot-shutoff{background:#bbc8d4}
+.dot-error{background:var(--accent3)}
+
+/* ── Utilization bars ── */
+.util-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.util-label{font-size:11px;color:var(--muted);width:90px;flex-shrink:0}
+.util-bar{flex:1;height:7px;border-radius:4px;background:var(--surface2);overflow:hidden;border:1px solid var(--border)}
+.util-fill{height:100%;border-radius:4px;transition:width .6s cubic-bezier(.4,0,.2,1)}
+.util-pct{font-size:11px;color:var(--text);font-weight:600;width:34px;text-align:right;flex-shrink:0}
+.fill-blue{background:linear-gradient(90deg,#1a7ec8,#4db0f0)}
+.fill-green{background:linear-gradient(90deg,#18b87a,#4edba8)}
+.fill-amber{background:linear-gradient(90deg,#e08c1a,#f5b840)}
+.fill-red{background:linear-gradient(90deg,#e05050,#f07878)}
+
+/* ── Price tag ── */
+.price-tag{font-size:11px;font-weight:600;color:#12956a;background:#d4f5e9;padding:3px 8px;border-radius:5px;border:1px solid #a8e6cc;font-family:var(--font-mono)}
+
+/* ── Pricing grid ── */
+.pricing-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.price-item{background:linear-gradient(135deg,#f0f8ff,#e8f4fd);border-radius:var(--radius);padding:12px;text-align:center;border:1px solid var(--border)}
+.price-item-lbl{font-size:10px;color:var(--muted);margin-bottom:4px}
+.price-item-val{font-family:var(--font-head);font-size:16px;font-weight:700;color:var(--accent)}
+.price-item-unit{font-size:9px;color:var(--muted);margin-top:2px}
+
+/* ── Booking list ── */
+.booking-row{display:flex;align-items:flex-start;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--border);gap:12px}
+.booking-row:last-child{border-bottom:none}
+.bk-name{font-weight:600;font-size:13px;margin-bottom:3px;color:var(--text)}
+.bk-meta{font-size:11px;color:var(--muted)}
+.bk-cost{font-family:var(--font-head);font-size:15px;font-weight:700;color:var(--accent);flex-shrink:0}
+.bk-right{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.action-group{display:flex;gap:5px}
+.action-btn{font-size:10px;padding:4px 10px;border-radius:5px;border:1px solid var(--border);background:var(--surface);color:var(--muted);cursor:pointer;font-family:var(--font-mono);transition:all .15s}
+.action-btn:hover{background:var(--surface2);color:var(--accent);border-color:var(--accent)}
+.action-btn.del{color:var(--accent3);border-color:#f0c0c0}
+.action-btn.del:hover{background:#fff5f5}
+
+/* ── Total bar ── */
+.total-bar{background:linear-gradient(135deg,#dbeeff,#d4f5e9);border:1px solid #b0d4f5;border-radius:var(--radius);padding:14px 18px;display:flex;align-items:center;justify-content:space-between;margin-top:14px}
+.total-label{font-size:12px;color:var(--accent);display:flex;align-items:center;gap:6px;font-weight:600}
+.total-val{font-family:var(--font-head);font-size:22px;font-weight:700;color:var(--text)}
+
+/* ── Charts ── */
+.chart-wrap{position:relative;height:180px;margin-top:6px}
+
+/* ── Loading overlay ── */
+.loading-overlay{position:fixed;inset:0;background:rgba(240,247,255,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:100;gap:12px;font-family:var(--font-head);color:var(--text)}
+.spinner{width:40px;height:40px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-overlay.hidden{display:none}
+
+/* ── Error banner ── */
+.error-banner{background:#fff5f5;border:1px solid #f5b0b0;border-radius:var(--radius);padding:12px 16px;color:var(--accent3);margin-bottom:16px;display:none;font-size:12px}
+.error-banner.show{display:flex;align-items:center;gap:10px}
+
+/* ── Source badge ── */
+.source-badge{font-size:10px;padding:4px 10px;border-radius:5px;font-family:var(--font-mono)}
+.source-live{background:#d4f5e9;color:#12956a;border:1px solid #a8e6cc}
+.source-demo{background:#fff0d4;color:#b86c10;border:1px solid #f5d090}
+.source-cache{background:#edf2f7;color:var(--muted);border:1px solid var(--border)}
+</style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loader">
+  <div class="spinner"></div>
+  <div>Fetching billing data…</div>
+</div>
+
+<div class="shell">
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">☁</div>
+      <div>
+        <div class="logo-text">OS Billing</div>
+      </div>
+      <span class="logo-badge">v1.0</span>
+    </div>
+
+    <div class="nav-section">Navigation</div>
+    <div class="nav-item active" onclick="showSection('overview')">
+      <span class="nav-dot"></span> Overview
+    </div>
+    <div class="nav-item" onclick="showSection('instances')">
+      <span class="nav-dot"></span> Instances
+    </div>
+    <div class="nav-item" onclick="showSection('storage')">
+      <span class="nav-dot"></span> Storage
+    </div>
+    <div class="nav-item" onclick="showSection('billing')">
+      <span class="nav-dot"></span> Billing
+    </div>
+    <div class="nav-item" onclick="showSection('pricing')">
+      <span class="nav-dot"></span> Pricing
+    </div>
+
+    <div class="nav-section">Projects</div>
+    <div id="sidebar-projects"></div>
+
+    <div class="sidebar-footer">
+      <div class="os-status">
+        <div class="status-dot" id="conn-dot"></div>
+        <span id="conn-label">Checking connection…</span>
+      </div>
+      <div style="font-size:10px;color:rgba(255,255,255,.5);margin-top:5px" id="conn-url"></div>
+    </div>
+  </aside>
+
+  <!-- ── Main ── -->
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <div class="page-heading">Cloud <span>Billing</span> Dashboard</div>
+        <div class="last-updated" id="last-updated">Loading…</div>
+      </div>
+      <div class="topbar-right">
+        <span id="source-badge" class="source-badge source-demo">Demo</span>
+        <button class="btn" onclick="loadBilling(false)">↻ Refresh</button>
+        <button class="btn primary" onclick="loadBilling(true)">⚡ Force reload</button>
+      </div>
+    </div>
+
+    <div class="error-banner" id="error-banner">
+      ⚠ <span id="error-msg"></span>
+    </div>
+
+    <!-- ── Tenant tabs ── -->
+    <div class="proj-tabs" id="proj-tabs">
+      <div class="proj-tab active" onclick="filterProject('all',this)">All projects</div>
+    </div>
+
+    <!-- ─ Metric cards ─ -->
+    <section id="section-overview">
+      <div class="metric-grid">
+        <div class="metric-card blue">
+          <div class="metric-label">Total spend (MTD)</div>
+          <div class="metric-val" id="m-spend">—</div>
+          <div class="metric-sub up" id="m-spend-sub"></div>
+        </div>
+        <div class="metric-card green">
+          <div class="metric-label">Active instances</div>
+          <div class="metric-val" id="m-instances">—</div>
+          <div class="metric-sub" id="m-inst-sub"></div>
+        </div>
+        <div class="metric-card amber">
+          <div class="metric-label">vCPU allocated</div>
+          <div class="metric-val" id="m-vcpu">—</div>
+          <div class="metric-sub warn" id="m-vcpu-sub"></div>
+        </div>
+        <div class="metric-card purple">
+          <div class="metric-label">RAM used</div>
+          <div class="metric-val" id="m-ram">—</div>
+          <div class="metric-sub" id="m-ram-sub"></div>
+        </div>
+        <div class="metric-card red">
+          <div class="metric-label">Storage (GB)</div>
+          <div class="metric-val" id="m-storage">—</div>
+          <div class="metric-sub" id="m-stor-sub"></div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Spend by project</span>
+            <span class="badge badge-blue" id="chart-period">MTD</span>
+          </div>
+          <div class="chart-wrap"><canvas id="spendChart" role="img" aria-label="Spend by project bar chart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Cost by resource type</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:16px">
+            <div style="flex:1;position:relative;height:160px"><canvas id="typeChart" role="img" aria-label="Cost breakdown donut chart"></canvas></div>
+            <div id="type-legend" style="font-size:11px;display:flex;flex-direction:column;gap:6px"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-head"><span class="card-title">Resource utilization</span></div>
+          <div id="util-rows"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="card-title">Pricing config</span></div>
+          <div class="pricing-grid" id="pricing-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─ Instances section ─ -->
+    <section id="section-instances" style="display:none">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Instance bookings</span>
+          <span class="badge badge-blue" id="inst-badge">0</span>
+        </div>
+        <table class="tbl">
+          <thead><tr><th>Name / Project</th><th>Flavor</th><th>vCPU</th><th>RAM</th><th>Status</th><th>$/hr</th><th>$/mo</th></tr></thead>
+          <tbody id="inst-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ─ Storage section ─ -->
+    <section id="section-storage" style="display:none">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Storage volumes</span>
+          <span class="badge badge-green" id="vol-badge">0</span>
+        </div>
+        <table class="tbl">
+          <thead><tr><th>Volume / Project</th><th>Size (GB)</th><th>Type</th><th>Status</th><th>$/mo</th></tr></thead>
+          <tbody id="vol-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ─ Billing section ─ -->
+    <section id="section-billing" style="display:none">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Resource booking cost breakdown</span>
+          <button class="btn" onclick="exportCSV()">⬇ Export CSV</button>
+        </div>
+        <div id="booking-list"></div>
+        <div class="total-bar">
+          <span class="total-label">⚡ Estimated monthly total</span>
+          <span class="total-val" id="grand-total">$0.00</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─ Pricing section ─ -->
+    <section id="section-pricing" style="display:none">
+      <div class="card">
+        <div class="card-head"><span class="card-title">Current pricing configuration</span></div>
+        <table class="tbl" id="pricing-table">
+          <thead><tr><th>Resource</th><th>Rate</th><th>Unit</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let billingData = null;
+let activeProject = 'all';
+let spendChart = null;
+let typeChart = null;
+const PRICING_LABELS = {
+  vcpu_per_hr:        ['vCPU','per core / hr'],
+  ram_gb_per_hr:      ['RAM','per GB / hr'],
+  ssd_gb_per_mo:      ['Block SSD','per GB / mo'],
+  hdd_gb_per_mo:      ['Block HDD','per GB / mo'],
+  object_gb_per_mo:   ['Object store','per GB / mo'],
+  floating_ip_per_mo: ['Floating IP','per IP / mo'],
+  snapshot_gb_per_mo: ['Snapshot','per GB / mo'],
+  gpu_per_hr:         ['GPU (per unit)','per hr'],
+  lbaas_per_mo:       ['LBaaS','per mo'],
+  bandwidth_gb:       ['Bandwidth','per GB'],
+};
+
+// ── Boot ──────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  checkHealth();
+  loadBilling(false);
+});
+
+async function checkHealth() {
+  try {
+    const r = await fetch('/api/health');
+    const h = await r.json();
+    const dot = document.getElementById('conn-dot');
+    const lbl = document.getElementById('conn-label');
+    const url = document.getElementById('conn-url');
+    if (h.openstack_connected) {
+      dot.classList.add('connected');
+      lbl.textContent = 'OpenStack connected';
+    } else {
+      dot.classList.add('demo');
+      lbl.textContent = h.openstack_sdk_available ? 'SDK ready — no auth' : 'Demo mode';
+    }
+    url.textContent = h.openstack_sdk_available ? 'keystoneauth1 loaded' : 'install openstacksdk';
+  } catch(e) {
+    document.getElementById('conn-label').textContent = 'Health check failed';
+  }
+}
+
+async function loadBilling(force) {
+  showLoader(true);
+  clearError();
+  try {
+    const url = '/api/billing' + (force ? '?refresh=true' : '');
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    billingData = await r.json();
+    renderAll();
+    const d = new Date(billingData.generated_at);
+    document.getElementById('last-updated').textContent =
+      'Updated ' + d.toLocaleString();
+    const sb = document.getElementById('source-badge');
+    if (billingData.source === 'live') {
+      sb.className = 'source-badge source-live'; sb.textContent = '● Live';
+    } else if (billingData.from_cache) {
+      sb.className = 'source-badge source-cache'; sb.textContent = '⏱ Cached';
+    } else {
+      sb.className = 'source-badge source-demo'; sb.textContent = '◎ Demo';
+    }
+  } catch(e) {
+    showError('Failed to load billing data: ' + e.message);
+  } finally {
+    showLoader(false);
+  }
+}
+
+// ── Render ─────────────────────────────────────────────────────────────────
+function renderAll() {
+  if (!billingData) return;
+  const projs = filteredProjects();
+  renderTabs();
+  renderMetrics(projs);
+  renderInstances(projs);
+  renderVolumes(projs);
+  renderBilling(projs);
+  renderCharts(projs);
+  renderUtilization(projs);
+  renderPricingGrid();
+  renderPricingTable();
+}
+
+function filteredProjects() {
+  if (activeProject === 'all') return billingData.projects;
+  return billingData.projects.filter(p => p.id === activeProject);
+}
+
+function renderTabs() {
+  const tabs = document.getElementById('proj-tabs');
+  const sidebar = document.getElementById('sidebar-projects');
+  tabs.innerHTML = '<div class="proj-tab' + (activeProject==='all'?' active':'') + '" onclick="filterProject(\'all\',this)">All projects</div>';
+  sidebar.innerHTML = '';
+  billingData.projects.forEach(p => {
+    const t = document.createElement('div');
+    t.className = 'proj-tab' + (activeProject===p.id?' active':'');
+    t.textContent = p.name;
+    t.onclick = function(){ filterProject(p.id, this); };
+    tabs.appendChild(t);
+
+    const s = document.createElement('div');
+    s.className = 'nav-item' + (activeProject===p.id?' active':'');
+    s.innerHTML = '<span class="nav-dot"></span> ' + p.name;
+    s.onclick = function(){ filterProject(p.id, null); };
+    sidebar.appendChild(s);
+  });
+}
+
+function filterProject(id, el) {
+  activeProject = id;
+  document.querySelectorAll('.proj-tab').forEach(t => t.classList.remove('active'));
+  if (el) el.classList.add('active');
+  renderAll();
+}
+
+function renderMetrics(projs) {
+  const totInstances = projs.reduce((a,p)=>a+p.resource_counts.active_instances,0);
+  const totVcpu = projs.reduce((a,p)=>a+p.resource_counts.vcpu,0);
+  const totRam = projs.reduce((a,p)=>a+p.resource_counts.ram_gb,0);
+  const totStorage = projs.reduce((a,p)=>a+p.resource_counts.volume_gb,0);
+  const totSpend = projs.reduce((a,p)=>a+p.costs.total,0);
+
+  document.getElementById('m-spend').textContent = '$' + totSpend.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+  document.getElementById('m-instances').textContent = totInstances;
+  document.getElementById('m-vcpu').textContent = totVcpu;
+  document.getElementById('m-ram').textContent = totRam + ' GB';
+  document.getElementById('m-storage').textContent = totStorage.toLocaleString();
+  document.getElementById('m-inst-sub').textContent = projs.length + ' project(s)';
+  document.getElementById('m-vcpu-sub').textContent = 'cores provisioned';
+  document.getElementById('m-ram-sub').textContent = 'across all instances';
+  document.getElementById('m-stor-sub').textContent = 'block volumes';
+}
+
+function renderInstances(projs) {
+  const all = projs.flatMap(p => p.instances.map(i => ({...i, project: p.name})));
+  document.getElementById('inst-badge').textContent = all.length + ' instances';
+  document.getElementById('inst-body').innerHTML = all.map(i => `
+    <tr>
+      <td><span class="tbl-name">${i.name}</span><span class="proj-chip">${i.project}</span></td>
+      <td>${i.flavor}</td>
+      <td>${i.vcpu}</td>
+      <td>${i.ram_gb} GB</td>
+      <td><span class="dot-status ${i.status==='ACTIVE'?'dot-active':i.status==='ERROR'?'dot-error':'dot-shutoff'}"></span>${i.status}</td>
+      <td><span class="price-tag">$${i.cost_hr.toFixed(4)}</span></td>
+      <td><span class="price-tag">$${i.cost_mo.toFixed(2)}</span></td>
+    </tr>`).join('');
+}
+
+function renderVolumes(projs) {
+  const all = projs.flatMap(p => p.volumes.map(v => ({...v, project: p.name})));
+  document.getElementById('vol-badge').textContent = all.length + ' volumes';
+  document.getElementById('vol-body').innerHTML = all.map(v => `
+    <tr>
+      <td><span class="tbl-name">${v.name}</span><span class="proj-chip">${v.project}</span></td>
+      <td>${v.size_gb.toLocaleString()}</td>
+      <td><span class="badge ${v.type==='SSD'?'badge-blue':'badge-gray'}">${v.type}</span></td>
+      <td>${v.status}</td>
+      <td><span class="price-tag">$${v.cost_mo.toFixed(2)}</span></td>
+    </tr>`).join('');
+}
+
+function renderBilling(projs) {
+  const rows = projs.map(p => `
+    <div class="booking-row">
+      <div>
+        <div class="bk-name">${p.name}</div>
+        <div class="bk-meta">
+          ${p.resource_counts.active_instances} instances &nbsp;·&nbsp;
+          ${p.resource_counts.vcpu} vCPU &nbsp;·&nbsp;
+          ${p.resource_counts.ram_gb} GB RAM &nbsp;·&nbsp;
+          ${p.resource_counts.volume_gb} GB storage &nbsp;·&nbsp;
+          ${p.floating_ips} floating IPs
+          &nbsp;<span class="badge badge-blue">compute $${p.costs.compute.toFixed(2)}</span>
+          &nbsp;<span class="badge badge-amber">storage $${p.costs.storage.toFixed(2)}</span>
+          &nbsp;<span class="badge badge-gray">network $${p.costs.network.toFixed(2)}</span>
+        </div>
+      </div>
+      <div class="bk-right">
+        <span class="bk-cost">$${p.costs.total.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}/mo</span>
+        <div class="action-group">
+          <button class="action-btn" onclick="viewProject('${p.id}')">Detail</button>
+          <button class="action-btn del">Terminate</button>
+        </div>
+      </div>
+    </div>`).join('');
+  document.getElementById('booking-list').innerHTML = rows;
+  const grand = projs.reduce((a,p)=>a+p.costs.total,0);
+  document.getElementById('grand-total').textContent = '$' + grand.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+
+function renderCharts(projs) {
+  // Spend by project bar chart
+  const labels = projs.map(p => p.name);
+  const vals = projs.map(p => p.costs.total);
+  const colors = ['#1a7ec8','#18b87a','#e08c1a','#e05050','#7c5fdb','#22b8d4'];
+
+  if (spendChart) spendChart.destroy();
+  spendChart = new Chart(document.getElementById('spendChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Monthly cost ($)',
+        data: vals,
+        backgroundColor: colors.slice(0, labels.length),
+        borderRadius: 6, borderSkipped: false,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: '#dbeeff' }, ticks: { color: '#5a8aaa', font: { size: 11 } } },
+        y: { grid: { color: '#dbeeff' }, ticks: { color: '#5a8aaa', font: { size: 10 },
+          callback: v => '$' + v.toLocaleString() } }
+      }
+    }
+  });
+
+  // Resource type donut
+  const typeData = [
+    projs.reduce((a,p)=>a+p.costs.compute,0),
+    projs.reduce((a,p)=>a+p.costs.storage,0),
+    projs.reduce((a,p)=>a+p.costs.network,0),
+    projs.reduce((a,p)=>a+p.costs.snapshots,0),
+  ];
+  const typeLabels = ['Compute','Storage','Network','Snapshots'];
+  const typeColors = ['#1a7ec8','#e08c1a','#18b87a','#7c5fdb'];
+  const total = typeData.reduce((a,b)=>a+b,0)||1;
+
+  if (typeChart) typeChart.destroy();
+  typeChart = new Chart(document.getElementById('typeChart'), {
+    type: 'doughnut',
+    data: {
+      labels: typeLabels,
+      datasets: [{ data: typeData, backgroundColor: typeColors, borderWidth: 0, hoverOffset: 4 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '68%',
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  document.getElementById('type-legend').innerHTML = typeLabels.map((l,i) => `
+    <div style="display:flex;align-items:center;gap:6px">
+      <span style="width:9px;height:9px;border-radius:2px;background:${typeColors[i]};flex-shrink:0"></span>
+      <span style="color:#6b7898">${l}</span>
+      <span style="margin-left:auto;color:#e8ecf4;font-weight:500">${Math.round(typeData[i]/total*100)}%</span>
+    </div>`).join('');
+}
+
+function renderUtilization(projs) {
+  const vcpu = projs.reduce((a,p)=>a+p.resource_counts.vcpu,0);
+  const inst = projs.reduce((a,p)=>a+p.resource_counts.active_instances,0);
+  const vol  = projs.reduce((a,p)=>a+p.resource_counts.volume_gb,0);
+  const rows = [
+    {label:'Instances', pct: Math.min(100,Math.round(inst/20*100))},
+    {label:'vCPU',      pct: Math.min(100,Math.round(vcpu/128*100))},
+    {label:'RAM',       pct: Math.min(100,Math.round(projs.reduce((a,p)=>a+p.resource_counts.ram_gb,0)/256*100))},
+    {label:'Storage',   pct: Math.min(100,Math.round(vol/10240*100))},
+    {label:'Float IPs', pct: Math.min(100,Math.round(projs.reduce((a,p)=>a+p.floating_ips,0)/20*100))},
+  ];
+  const cls = p => p>=90?'fill-red':p>=65?'fill-amber':p>=40?'fill-blue':'fill-green';
+  document.getElementById('util-rows').innerHTML = rows.map(r=>`
+    <div class="util-row">
+      <span class="util-label">${r.label}</span>
+      <div class="util-bar"><div class="util-fill ${cls(r.pct)}" style="width:${r.pct}%"></div></div>
+      <span class="util-pct">${r.pct}%</span>
+    </div>`).join('');
+}
+
+function renderPricingGrid() {
+  const p = billingData.pricing;
+  const items = [
+    ['vCPU','$'+p.vcpu_per_hr,'/core/hr'],
+    ['RAM','$'+p.ram_gb_per_hr,'/GB/hr'],
+    ['SSD','$'+p.ssd_gb_per_mo,'/GB/mo'],
+    ['HDD','$'+p.hdd_gb_per_mo,'/GB/mo'],
+    ['Object','$'+p.object_gb_per_mo,'/GB/mo'],
+    ['Float IP','$'+p.floating_ip_per_mo,'/IP/mo'],
+  ];
+  document.getElementById('pricing-grid').innerHTML = items.map(([n,v,u])=>`
+    <div class="price-item">
+      <div class="price-item-lbl">${n}</div>
+      <div class="price-item-val">${v}</div>
+      <div class="price-item-unit">${u}</div>
+    </div>`).join('');
+}
+
+function renderPricingTable() {
+  const p = billingData.pricing;
+  const tbody = document.querySelector('#pricing-table tbody');
+  tbody.innerHTML = Object.entries(PRICING_LABELS).map(([k,[name,unit]])=>`
+    <tr>
+      <td>${name}</td>
+      <td><span class="price-tag">$${p[k]}</span></td>
+      <td style="color:var(--muted)">${unit}</td>
+    </tr>`).join('');
+}
+
+// ── Navigation ─────────────────────────────────────────────────────────────
+function showSection(name) {
+  ['overview','instances','storage','billing','pricing'].forEach(s => {
+    document.getElementById('section-'+s).style.display = s===name?'':'none';
+  });
+  document.querySelectorAll('.nav-item').forEach((el,i) => {
+    el.classList.toggle('active', el.textContent.trim().toLowerCase().startsWith(name));
+  });
+}
+
+async function viewProject(id) {
+  try {
+    const r = await fetch('/api/project/'+id);
+    const d = await r.json();
+    alert('Project: ' + d.name + '\nTotal cost: $' + d.costs.total + '\nInstances: ' + d.resource_counts.instances);
+  } catch(e) { showError('Failed to load project: '+e.message); }
+}
+
+// ── CSV export ─────────────────────────────────────────────────────────────
+function exportCSV() {
+  const projs = filteredProjects();
+  let csv = 'Project,Instances,vCPU,RAM GB,Storage GB,Compute $,Storage $,Network $,Snapshots $,Total $\n';
+  projs.forEach(p => {
+    csv += [p.name,p.resource_counts.instances,p.resource_counts.vcpu,p.resource_counts.ram_gb,
+      p.resource_counts.volume_gb,p.costs.compute,p.costs.storage,p.costs.network,
+      p.costs.snapshots,p.costs.total].join(',') + '\n';
+  });
+  const a = document.createElement('a');
+  a.href = 'data:text/csv,' + encodeURIComponent(csv);
+  a.download = 'openstack-billing-' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function showLoader(v){ document.getElementById('loader').classList.toggle('hidden',!v); }
+function showError(msg){ const b=document.getElementById('error-banner'); b.classList.add('show'); document.getElementById('error-msg').textContent=msg; }
+function clearError(){ document.getElementById('error-banner').classList.remove('show'); }
+</script>
+</body>
+</html>

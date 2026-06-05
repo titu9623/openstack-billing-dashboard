@@ -1,0 +1,24 @@
+# clouds.yaml — place in ~/.config/openstack/ or project root
+# openstacksdk auto-discovers this file
+#
+# Fill in your OpenStack credentials below.
+# Download this file from: Horizon Dashboard → Identity → Application Credentials
+# OR fill in manually from your openrc.sh
+
+clouds:
+  mycloud:
+    auth:
+      auth_url: https://YOUR_KEYSTONE_URL:5000/v3
+      username: admin
+      password: YOUR_PASSWORD
+      project_name: admin
+      user_domain_name: Default
+      project_domain_name: Default
+    region_name: RegionOne
+    interface: public
+    identity_api_version: 3
+
+# To use this cloud, set:
+#   export OS_CLOUD=mycloud
+# or set in .env:
+#   OS_CLOUD=mycloud
